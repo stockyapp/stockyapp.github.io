@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Catálogo · Stocky">
+<meta property="og:image" content="https://stockyapp.github.io/logo.png">
+<title>Stocky</title>
+<link rel="icon" href="../logo.png">
+<!--
+  Página del cliente del catálogo por enlace (DECISIÓN 110).
+  Abre …/c/?k=CODIGO (todo el catálogo) o …/c/?k=CODIGO&a=ARTICULO (uno).
+  Pide el catálogo a Supabase con la función ver_catalogo (lo único que
+  se puede pedir sin cuenta) y lo dibuja como "Ver como lo verá mi
+  cliente" en la app. Todos los textos y precios llegan ya escritos desde
+  la app. Sin cookies, sin rastreadores y sin letras de afuera.
+  config.js: la dirección de Supabase y su clave publicable (se arma con
+  scripts/generar_config_catalogo.ps1; la clave publicable es pública a
+  propósito, la misma que lleva la app).
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --fondo: #F3F7FB; --superficie: #FFFFFF; --borde: #DBE3EE;
+  --tinta: #14233A; --suave: #6A7A90; --marca: #1560D0;
+  --sombra: #0A3580; --campo: #F3F7FB; --wa: #1FAF5A;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #0D1520; --superficie: #152030; --borde: #213246;
+    --tinta: #E8F1F8; --suave: #8798AD; --marca: #1F6FE0;
+    --sombra: #071F4D; --campo: #0D1520;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--fondo); color: var(--tinta);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+#app { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: 96px; }
+.pad { padding: 22px 18px 16px; }
+.cab { display: flex; align-items: center; gap: 12px; }
+.ini {
+  width: 46px; height: 46px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: var(--marca);
+  color: #fff; font-weight: 700; font-size: 16px;
+}
+.suave { color: var(--suave); }
+.peq { font-size: 12px; }
+h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 0; }
+.filtros { display: flex; gap: 6px; overflow-x: auto; margin-top: 14px; padding-bottom: 2px; }
+.filtro {
+  flex: none; border: 1px solid var(--borde); background: var(--superficie);
+  border-radius: 10px; padding: 8px 13px; font-size: 12px; font-weight: 600;
+}
+.filtro[aria-pressed="true"] { background: var(--marca); border-color: var(--marca); color: #fff; }
+.grilla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.tarjeta {
+  text-align: left; padding: 0; border: 1px solid var(--borde); border-radius: 14px;
+  background: var(--superficie); overflow: hidden; display: flex; flex-direction: column;
+}
+.foto { position: relative; height: 150px; background: var(--campo); width: 100%; }
+.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vacia { width: 100%; height: 100%; display: grid; place-items: center; color: var(--suave); }
+.etq {
+  position: absolute; top: 8px; background: rgba(10, 20, 35, .72); color: #fff;
+  font-size: 10px; font-weight: 600; padding: 3px 6px; border-radius: 6px;
+}
+.etq.der { right: 8px; } .etq.izq { left: 8px; }
+.tarjeta .txt { padding: 10px 11px 12px; display: grid; gap: 4px; }
+.tarjeta .t { font-size: 13px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.precio { font-size: 16px; font-weight: 700; }
+.mini { font-size: 11px; color: var(--suave); }
+.pie { text-align: center; font-size: 11px; color: var(--suave); margin: 18px 0 0; }
+/* Artículo */
+.galeria { position: relative; background: var(--campo); }
+.carril { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.carril::-webkit-scrollbar { display: none; }
+.carril img, .carril .vacia { flex: none; width: 100%; height: 340px; object-fit: cover; scroll-snap-align: start; display: block; }
+.galeria.solo .carril img, .galeria.solo .carril .vacia { height: 300px; }
+.carril .vacia { display: grid; }
+.sobre {
+  position: absolute; background: rgba(10, 20, 35, .62); color: #fff; border: 0;
+  border-radius: 10px; font-size: 12px; font-weight: 600; padding: 6px 10px;
+}
+.atras { top: 14px; left: 14px; width: 38px; height: 38px; padding: 0; font-size: 20px; }
+.contador { top: 14px; right: 14px; }
+.neg { top: 14px; left: 14px; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; }
+.neg .ini { width: 26px; height: 26px; font-size: 10px; }
+.flecha { top: 50%; transform: translateY(-50%); width: 36px; height: 36px; padding: 0; font-size: 20px; border-radius: 50%; }
+.flecha.izq { left: 10px; } .flecha.der { right: 10px; }
+.ampliar { bottom: 12px; left: 50%; transform: translateX(-50%); font-weight: 500; }
+.minis { display: flex; gap: 8px; overflow-x: auto; padding: 12px 18px 0; }
+.minis button { flex: none; width: 56px; height: 56px; padding: 0; border-radius: 10px; overflow: hidden; border: 2px solid transparent; background: var(--campo); }
+.minis button[aria-current="true"] { border-color: var(--marca); }
+.minis img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.det { padding: 14px 18px 20px; display: grid; gap: 12px; }
+.fila { display: flex; gap: 12px; align-items: flex-start; }
+.fila h1 { font-size: 20px; flex: 1; margin: 0; }
+.fila .precio { font-size: 24px; font-style: italic; }
+.seccion { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+.opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.opcion {
+  min-width: 52px; min-height: 44px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--borde); background: var(--superficie); font-size: 14px; font-weight: 600;
+}
+.opcion.agotada { background: var(--campo); color: var(--suave); text-decoration: line-through; }
+.opcion[aria-pressed="true"] { background: var(--marca); border-color: var(--marca); color: #fff; text-decoration: none; }
+.desc { font-size: 13px; line-height: 1.55; white-space: pre-line; margin: 0; }
+.vermas {
+  display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+  border: 1px solid var(--borde); background: var(--superficie); border-radius: 10px; padding: 12px 14px;
+}
+.vermas b { display: block; font-size: 14px; }
+.vermas .fl { margin-left: auto; color: var(--marca); font-size: 20px; }
+/* WhatsApp */
+.barra {
+  position: fixed; left: 0; right: 0; bottom: 0; background: var(--superficie);
+  border-top: 1px solid var(--borde); padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
+}
+.barra a {
+  display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 524px; margin: 0 auto;
+  height: 50px; border-radius: 10px; background: var(--wa); color: #fff; font-weight: 700;
+  font-size: 15px; text-decoration: none; box-shadow: 0 4px 0 #13813F;
+}
+/* Foto ampliada */
+.visor { position: fixed; inset: 0; background: #000; display: grid; place-items: center; z-index: 9; }
+.visor img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.visor .sobre { top: 14px; right: 14px; width: 38px; height: 38px; padding: 0; font-size: 20px; }
+/* Avisos */
+.centro { min-height: 80vh; display: grid; place-items: center; text-align: center; padding: 24px; }
+.centro img { width: 64px; height: 64px; border-radius: 14px; }
+.centro h1 { margin: 14px 0 6px; }
+.centro p { color: var(--suave); margin: 0 0 16px; max-width: 320px; }
+.boton { background: var(--marca); color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font-weight: 600; box-shadow: 0 3px 0 var(--sombra); }
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var TEXTOS = {
+    es: { cargando: 'Cargando…', noTitulo: 'Este catálogo no está disponible',
+      noTexto: 'Puede que el enlace se haya apagado o haya vencido. Pídele uno nuevo a quien te lo mandó.',
+      redTitulo: 'No se pudo abrir', redTexto: 'Revisa tu internet e inténtalo otra vez.',
+      reintentar: 'Reintentar', atras: 'Atrás', cerrar: 'Cerrar' },
+    en: { cargando: 'Loading…', noTitulo: 'This catalog isn’t available',
+      noTexto: 'The link may have been turned off or expired. Ask whoever sent it for a new one.',
+      redTitulo: 'Couldn’t open it', redTexto: 'Check your internet and try again.',
+      reintentar: 'Try again', atras: 'Back', cerrar: 'Close' },
+    pt: { cargando: 'Carregando…', noTitulo: 'Este catálogo não está disponível',
+      noTexto: 'O link pode ter sido desativado ou vencido. Peça um novo para quem enviou.',
+      redTitulo: 'Não foi possível abrir', redTexto: 'Verifique sua internet e tente de novo.',
+      reintentar: 'Tentar de novo', atras: 'Voltar', cerrar: 'Fechar' },
+    fr: { cargando: 'Chargement…', noTitulo: 'Ce catalogue n’est pas disponible',
+      noTexto: 'Le lien a peut-être été désactivé ou a expiré. Demandez-en un nouveau à la personne qui vous l’a envoyé.',
+      redTitulo: 'Impossible d’ouvrir', redTexto: 'Vérifiez votre connexion et réessayez.',
+      reintentar: 'Réessayer', atras: 'Retour', cerrar: 'Fermer' }
+  };
+  var idioma = (navigator.language || 'es').slice(0, 2);
+  var T = TEXTOS[idioma] || TEXTOS.es;
+  var app = document.getElementById('app');
+  var cfg = window.STOCKY || {};
+  var params = new URLSearchParams(location.search);
+  var codigo = params.get('k') || '';
+  var cat = null;
+  var filtro = null;
+
+  // Arma un elemento sin usar innerHTML (los textos nunca se leen como HTML).
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'on') e.addEventListener('click', v);
+      else if (k === 'class') e.className = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      [].concat(c).forEach(function (x) {
+        if (x != null && x !== false) e.append(x.nodeType ? x : String(x));
+      });
+    }
+    return e;
+  }
+
+  function urlFoto(f) {
+    return cfg.url + '/storage/v1/object/public/catalogo/' + cat.carpeta + '/' + encodeURIComponent(f);
+  }
+  function foto(f, cls) {
+    if (!f) return h('div', { class: 'vacia ' + (cls || ''), 'aria-hidden': 'true' }, cajaSvg());
+    return h('img', { src: urlFoto(f), alt: '', loading: 'lazy', class: cls });
+  }
+  function cajaSvg() {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '40'); s.setAttribute('height', '40');
+    s.innerHTML = '<path d="M21 8 12 3 3 8v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>';
+    return s;
+  }
+  function barraWhatsapp(texto, mensaje) {
+    if (!cat.wa) return null;
+    var url = 'https://wa.me/' + cat.wa + '?text=' + encodeURIComponent(mensaje);
+    return h('div', { class: 'barra' }, h('a', { href: url, target: '_blank', rel: 'noopener' }, texto));
+  }
+  function mostrar() {
+    app.replaceChildren.apply(app, [].slice.call(arguments).filter(Boolean));
+    window.scrollTo(0, 0);
+  }
+  function aviso(titulo, texto, conBoton) {
+    mostrar(h('div', { class: 'centro' }, h('div', null,
+      h('img', { src: '../logo.png', alt: '' }),
+      h('h1', null, titulo), h('p', null, texto),
+      conBoton && h('button', { class: 'boton', on: cargar }, T.reintentar))));
+  }
+
+  // ------------------------------------------------------------ Catálogo
+  function verCatalogo() {
+    var tipos = [];
+    cat.items.forEach(function (i) { if (i.tipo && tipos.indexOf(i.tipo) < 0) tipos.push(i.tipo); });
+    if (tipos.indexOf(filtro) < 0) filtro = null;
+    var items = cat.items.filter(function (i) { return !filtro || i.tipo === filtro; });
+    function chip(texto, valor) {
+      return h('button', { class: 'filtro', 'aria-pressed': String(filtro === valor),
+        on: function () { filtro = valor; verCatalogo(); } }, texto);
+    }
+    mostrar(
+      h('div', { class: 'pad' },
+        h('div', { class: 'cab' }, h('div', { class: 'ini', 'aria-hidden': 'true' }, cat.iniciales),
+          h('div', null, h('div', { class: 'suave peq' }, cat.negocio), h('h1', null, cat.titulo))),
+        tipos.length > 0 && h('div', { class: 'filtros' }, chip(cat.tx.todos, null),
+          tipos.map(function (t) { return chip(t, t); })),
+        h('div', { class: 'grilla' }, items.map(function (i) {
+          return h('button', { class: 'tarjeta', on: function () { ir(i.id); } },
+            h('div', { class: 'foto' }, foto(i.fotos[0]),
+              i.nf && h('span', { class: 'etq der' }, i.nf),
+              i.vendido && h('span', { class: 'etq izq' }, cat.tx.vendido)),
+            h('div', { class: 'txt' }, h('span', { class: 't' }, i.t),
+              i.p && h('span', { class: 'precio' }, i.p),
+              i.l && h('span', { class: 'mini' }, i.l)));
+        })),
+        h('p', { class: 'pie' }, cat.tx.hecho)),
+      barraWhatsapp(cat.tx.escribir, cat.tx.mEscribir));
+  }
+
+  // ------------------------------------------------------------ Artículo
+  function verArticulo(i, solo) {
+    var fotos = i.fotos;
+    var actual = 0;
+    var ops = i.o || [];
+    var elegida = ops.findIndex(function (o) { return !o.a; });
+    if (elegida < 0 && ops.length) elegida = 0;
+
+    var carril = h('div', { class: 'carril' },
+      fotos.length ? fotos.map(function (f) { return foto(f); }) : foto(null));
+    var contador = fotos.length > 1 && h('span', { class: 'sobre contador' }, '1 / ' + fotos.length);
+    var minis = fotos.length > 1 && h('div', { class: 'minis' }, fotos.map(function (f, n) {
+      return h('button', { 'aria-label': (n + 1) + ' / ' + fotos.length, on: function () { irA(n); } }, foto(f));
+    }));
+    function marcar(n) {
+      actual = n;
+      if (contador) contador.textContent = (n + 1) + ' / ' + fotos.length;
+      if (minis) [].forEach.call(minis.children, function (b, k) { b.setAttribute('aria-current', String(k === n)); });
+    }
+    function irA(n) {
+      n = Math.max(0, Math.min(fotos.length - 1, n));
+      carril.scrollTo({ left: n * carril.clientWidth, behavior: 'smooth' });
+      marcar(n);
+    }
+    carril.addEventListener('scroll', function () {
+      var n = Math.round(carril.scrollLeft / Math.max(1, carril.clientWidth));
+      if (n !== actual) marcar(n);
+    }, { passive: true });
+    carril.addEventListener('click', function () { if (fotos.length) ampliar(fotos[actual]); });
+
+    var nota = h('div', { class: 'suave peq' });
+    var barra = h('div');
+    var botones = ops.map(function (o, n) {
+      return h('button', { class: 'opcion' + (o.a ? ' agotada' : ''),
+        on: function () { elegida = n; pintarOpcion(); } }, o.n);
+    });
+    function pintarOpcion() {
+      botones.forEach(function (b, n) { b.setAttribute('aria-pressed', String(n === elegida)); });
+      var o = ops[elegida];
+      nota.textContent = o ? o.nota : (i.nota || '');
+      barra.replaceChildren(barraWhatsapp(o ? o.b : i.b, o ? o.m : i.m) || '');
+    }
+
+    mostrar(
+      h('div', { class: 'galeria' + (solo ? ' solo' : '') }, carril,
+        solo
+          ? h('div', { class: 'sobre neg' }, h('span', { class: 'ini' }, cat.iniciales), cat.negocio)
+          : h('button', { class: 'sobre atras', 'aria-label': T.atras, on: function () { history.back(); } }, '‹'),
+        contador,
+        fotos.length > 1 && h('button', { class: 'sobre flecha izq', 'aria-label': cat.tx.anterior, on: function () { irA(actual - 1); } }, '‹'),
+        fotos.length > 1 && h('button', { class: 'sobre flecha der', 'aria-label': cat.tx.siguiente, on: function () { irA(actual + 1); } }, '›'),
+        fotos.length > 0 && h('span', { class: 'sobre ampliar' }, cat.tx.ampliar)),
+      minis,
+      h('div', { class: 'det' },
+        h('div', { class: 'fila' },
+          h('div', { style: 'flex:1' }, h('h1', null, i.t), i.s && h('div', { class: 'suave peq' }, i.s)),
+          i.p && h('span', { class: 'precio' }, i.p)),
+        ops.length > 0 && h('div', { class: 'seccion' }, i.g),
+        ops.length > 0 && h('div', { class: 'opciones' }, botones),
+        nota,
+        i.d && h('p', { class: 'desc' }, i.d),
+        solo && h('button', { class: 'vermas', on: function () { history.pushState({ n: 1 }, '', '?k=' + codigo); pintar(); } },
+          h('span', null, h('b', null, cat.tx.verMas), h('span', { class: 'mini' }, cat.tx.resumen)),
+          h('span', { class: 'fl', 'aria-hidden': 'true' }, '›'))),
+      barra);
+    marcar(0);
+    pintarOpcion();
+  }
+
+  function ampliar(f) {
+    var v = h('div', { class: 'visor', role: 'dialog', on: function () { v.remove(); } },
+      h('img', { src: urlFoto(f), alt: '' }),
+      h('button', { class: 'sobre', 'aria-label': T.cerrar }, '×'));
+    document.body.append(v);
+  }
+
+  // ------------------------------------------------------------ Navegar
+  function ir(id) {
+    history.pushState({ n: 1 }, '', '?k=' + codigo + '&a=' + encodeURIComponent(id));
+    pintar();
+  }
+  function pintar() {
+    var id = new URLSearchParams(location.search).get('a');
+    var i = id && cat.items.find(function (x) { return x.id === id; });
+    // Sin historia propia (se entró directo al artículo): enlace de un solo artículo.
+    if (i) verArticulo(i, !history.state);
+    else verCatalogo();
+  }
+  window.addEventListener('popstate', function () { if (cat) pintar(); });
+
+  function cargar() {
+    if (!/^[a-z0-9]{10}$/.test(codigo) || !cfg.url) return aviso(T.noTitulo, T.noTexto);
+    mostrar(h('div', { class: 'centro' }, h('p', null, T.cargando)));
+    fetch(cfg.url + '/rest/v1/rpc/ver_catalogo', {
+      method: 'POST',
+      headers: { apikey: cfg.clave, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_codigo: codigo })
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || !d.items) return aviso(T.noTitulo, T.noTexto);
+      cat = d;
+      document.documentElement.lang = d.idioma || idioma;
+      document.title = d.titulo + ' · ' + d.negocio;
+      pintar();
+    }).catch(function () { aviso(T.redTitulo, T.redTexto, true); });
+  }
+  cargar();
+})();
+</script>
+</body>
+</html>
