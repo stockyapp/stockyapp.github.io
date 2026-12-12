@@ -95,6 +95,7 @@ h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 0; }
 .contador { top: 14px; right: 14px; }
 .neg { top: 14px; left: 14px; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; }
 .neg .ini { width: 26px; height: 26px; font-size: 10px; }
+img.ini { display: block; object-fit: cover; }
 .flecha { top: 50%; transform: translateY(-50%); width: 36px; height: 36px; padding: 0; font-size: 20px; border-radius: 50%; }
 .flecha.izq { left: 10px; } .flecha.der { right: 10px; }
 .ampliar { bottom: 12px; left: 50%; transform: translateX(-50%); font-weight: 500; }
@@ -199,6 +200,12 @@ h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 0; }
   function urlFoto(f) {
     return cfg.url + '/storage/v1/object/public/catalogo/' + cat.carpeta + '/' + encodeURIComponent(f);
   }
+  // El logo del negocio: su foto de perfil o, si no tiene, sus iniciales.
+  function logo() {
+    return cat.logo
+      ? h('img', { class: 'ini', src: urlFoto(cat.logo), alt: '' })
+      : h('span', { class: 'ini', 'aria-hidden': 'true' }, cat.iniciales);
+  }
   function foto(f, cls) {
     if (!f) return h('div', { class: 'vacia ' + (cls || ''), 'aria-hidden': 'true' }, cajaSvg());
     return h('img', { src: urlFoto(f), alt: '', loading: 'lazy', class: cls });
@@ -237,7 +244,7 @@ h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 0; }
     }
     mostrar(
       h('div', { class: 'pad' },
-        h('div', { class: 'cab' }, h('div', { class: 'ini', 'aria-hidden': 'true' }, cat.iniciales),
+        h('div', { class: 'cab' }, logo(),
           h('div', null, h('div', { class: 'suave peq' }, cat.negocio), h('h1', null, cat.titulo))),
         tipos.length > 0 && h('div', { class: 'filtros' }, chip(cat.tx.todos, null),
           tipos.map(function (t) { return chip(t, t); })),
@@ -300,7 +307,7 @@ h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 0; }
     mostrar(
       h('div', { class: 'galeria' + (solo ? ' solo' : '') }, carril,
         solo
-          ? h('div', { class: 'sobre neg' }, h('span', { class: 'ini' }, cat.iniciales), cat.negocio)
+          ? h('div', { class: 'sobre neg' }, logo(), cat.negocio)
           : h('button', { class: 'sobre atras', 'aria-label': T.atras, on: function () { history.back(); } }, '‹'),
         contador,
         fotos.length > 1 && h('button', { class: 'sobre flecha izq', 'aria-label': cat.tx.anterior, on: function () { irA(actual - 1); } }, '‹'),
